@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="265" height="34" viewBox="0 0 265 34" role="img" aria-labelledby="title">
+  <title id="title">Open the private dataset on Hugging Face</title>
+  <rect x=".5" y=".5" width="264" height="33" rx="7" fill="#153d50" stroke="#416274"/>
+  <g transform="translate(12 8)" fill="none" stroke="#ffda75" stroke-width="1.8">
+    <path d="M4 8V5a4 4 0 0 1 8 0v3"/>
+    <rect x="1.5" y="7.5" width="13" height="10" rx="2.5" fill="#ffda75" stroke="none"/>
+    <path d="M8 11.5v2" stroke="#153d50" stroke-linecap="round"/>
+  </g>
+  <g font-family="Lato, Arial, sans-serif" font-size="14" font-weight="bold">
+    <text x="36" y="22" fill="#fff">Hugging Face</text>
+    <path d="M131 8v18" stroke="#64818f"/>
+    <text x="143" y="22" fill="#ffda75">Private dataset</text>
+  </g>
+  <path d="M242 21l8-8m-7 0h7v7" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

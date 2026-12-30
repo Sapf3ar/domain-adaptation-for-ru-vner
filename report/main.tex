@@ -1,0 +1,306 @@
+% NLP Course Template. The section order follows the course brief.
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=27mm]{geometry}
+\usepackage{amsmath,amsthm,amssymb}
+\usepackage[T2A,T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern,microtype,graphicx,booktabs,xcolor,caption}
+\usepackage[authoryear,round]{natbib}
+\usepackage{hyperref}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\definecolor{link}{HTML}{075D62}
+\hypersetup{colorlinks=true,linkcolor=link,citecolor=link,urlcolor=link,
+ pdftitle={Field Extraction from Russian Archival Records: A Person-Level Dataset and an Adapted 4B Vision-Language Model},pdfauthor={sapfear}}
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt}
+\setlength{\intextsep}{10pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\raggedbottom
+\newcommand{\ru}[1]{{\fontencoding{T2A}\fontfamily{cmr}\fontseries{m}\fontshape{n}\fontsize{10}{12}\selectfont #1}}
+\newcommand{\topic}[1]{\par\smallskip\textbf{#1}\enspace\ignorespaces}
+\newcommand{\sample}[1]{\raisebox{-.43\height}{\includegraphics[width=.239\linewidth,height=10mm,keepaspectratio]{#1}}}
+\newcommand{\fup}{F1\,$\uparrow$}
+\newcommand{\cdown}{CER\,$\downarrow$}
+
+\title{\vspace{-15mm}\textbf{Field Extraction from Russian Archival Records}\\[3pt]
+\large A Person-Level Dataset and an Adapted 4B Vision-Language Model}
+\author{sapfear\\[2pt]\small NLP Course Project \enspace$\cdot$\enspace December 2026}
+\date{\vspace{-2.2em}}
+\begin{document}
+\maketitle
+\begin{abstract}
+This study introduces a dataset for visual named entity recognition in Russian archival records and a Qwen3.5-4B model adapted to extract fields for individual soldiers. The dataset pairs 42,239 scans from OBD-Memorial with 371,607 indexed values. On 3,000 test scans, adaptation raises macro F1 from 22.5 to 52.1 for requested fields with an indexed answer. In a separate comparison, a fine-tuned 4B model outperforms a 27B base model on both single-person records and multi-person lists.
+\end{abstract}
+
+\section{Introduction}
+Searching archival records by unit, rank or burial place requires linking each entry to the soldier it describes. Even a complete transcription of a casualty list can leave these relationships implicit. On these pages, visual named entity recognition (VNER) requires reading the handwriting and using the page layout to assign each value to a person and a field (Figure~\ref{fig:scan}).
+
+The OBD-Memorial index already records many of these links. Pairing index entries with scans provides training examples without requiring a full transcription of each page or coordinates for each field. Coverage is uneven, however. A search by unit may miss a soldier whose unit is legible on the page. This study examines how accurately a compact vision-language model can extract individual records under this incomplete supervision.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.89\linewidth]{return.jpg}
+\caption{A single record combines the unit above the grid with the soldier's rank in column 3 and date of death in column 7. Excerpt from OBD-Memorial record 54903553.}
+\label{fig:scan}
+\end{figure}
+
+The new dataset pairs each scan with a Russian prompt and one soldier's record drawn from 23 cleaned index fields. On 3,000 test scans, the adapted Qwen3.5-4B model recovers more indexed values than the base model for 21 of the 23 fields. Because the test requests only populated fields, it leaves open how reliably the model can fill gaps in the index.
+
+\topic{Team.} sapfear prepared the dataset, trained and evaluated the models, and wrote the report.
+\clearpage
+
+\section{Related Work}\label{sec:related}
+
+\subsection{Archival datasets and the unit of evaluation}
+Benchmarks for handwriting recognition differ in how much of the page a model must interpret. Digital Peter pairs 9,694 lines from the manuscripts of Peter the Great with their transcriptions \citep{peter}. \citeauthor{rahvus}, the National Archives of Estonia, provides 44,911 regions of Russian handwriting. In both settings, the input identifies the passage to read. A model can transcribe a date correctly without locating it among other dates or identifying the event it describes.
+
+SIMARA evaluates extraction from full pages. Its 5,393 handwritten French finding aids carry labels for seven archival fields without coordinates for individual answers \citep{simara}. OBD-Memorial similarly pairs pages with field values and groups those values by person. A missing value can indicate either an omission during indexing or a genuine blank on the page.
+
+The distinction between a name and a person's role also shapes other historical collections. M-POPP pairs transcripts of Paris marriage records from 1880 to 1940 with annotations for up to 118 entity types \citep{mpopp}. A surname may belong to a spouse, a parent or a witness. On German compensation cards in BZKopen, the applicant can differ from the victim of persecution \citep{bzk}. Archival casualty lists add a spatial constraint. A unit in a heading may apply to several people, while a date in the same table applies to one row.
+
+\subsection{From transcription to structured records}
+A conventional optical character recognition (OCR) system such as Tesseract locates lines and words before recognition \citep{tesseract}. TrOCR decodes text from image patches \citep{trocr}. For subsequent field extraction, the positions of recognized words can help distinguish adjacent rows or associate a value with a column heading. LayoutLMv2 retains this information by combining words, coordinates and visual features \citep{layoutlm}.
+
+DeepSeek-OCR compresses a high-resolution page into a short sequence of visual tokens \citep{dsocr}. DeepSeek-OCR~2 learns to reorder these tokens according to page content \citep{dsocr2}. In the two-stage baseline evaluated here, a second model extracts the requested fields from the resulting Markdown. It must infer relationships between entries from the layout preserved in the transcript.
+
+Direct extraction gives the model access to the page when it assigns values to fields. Donut generates structured answers from the document image \citep{donut}. DANIEL can transcribe handwriting and label entities according to categories specified in a prompt \citep{daniel}. NuExtract3 accepts an image and a typed template describing the expected output \citep{nuextract}. This makes it a close comparison for the adapted Qwen model, which receives the scan and the requested fields in Russian.
+
+A model can return the wrong rank by misreading a word or by reading the next row correctly. The OBD-Memorial experiments test whether better transcription of isolated handwritten entries translates into more accurate records when Qwen reads the full page.
+\clearpage
+
+\section{Model Description}\label{sec:model}
+Given a scan and a list of fields in Russian, \href{https://huggingface.co/Qwen/Qwen3.5-4B}{Qwen3.5-4B} returns one record with a value or a blank for each requested field. Low-rank adaptation (LoRA) updates the language model while the vision encoder remains fixed \citep{lora}.
+
+\subsection{Field extraction and abstention}
+The reading adapter learns to extract indexed values from 10,000 OBD-Memorial records and four copies of each of 150 archival forms. Training uses one epoch at one megapixel (MP), LoRA rank 16, scaling parameter 32 and a learning rate of \(10^{-4}\).
+
+An empty index entry alone cannot establish when to abstain. The abstention adapter uses 180 reviewed scans with 439 visible values and 274 blanks. Of 14 notices labeled only for the drafting office, seven identify it and seven name only the recipient. Training continues from an earlier reinforcement learning checkpoint for one supervised epoch at 4 MP with a learning rate of \(5\times10^{-6}\).
+
+Both final runs start from a rank-32 adapter that combines the weight updates in a ratio of 75\% reading to 25\% abstention.
+
+\subsection{Supervised and reinforcement learning objectives}
+The final stage tests whether reviewed answers are more useful as targets or as references for scoring responses. Both objectives use the same 104 verified values and 41 verified blanks across 68 scans and ignore 517 unchecked fields. Supervised fine-tuning (SFT) minimizes cross-entropy over the verified answer tokens, including explicit blanks.
+
+Group relative policy optimization (GRPO) compares eight responses per scan \citep{grpo}. For a visible value, let \(d\) denote edit distance after normalization divided by the longer string length. A prediction earns \(1-d\) if \(d<0.5\) and zero otherwise. Omissions earn zero. For a verified blank, abstaining earns \(+1\) and supplying a value earns \(-1\). The reward gives equal weight to the mean scores for visible values and blanks when both are present. Otherwise it uses the available mean. Malformed responses earn zero.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{training.pdf}
+\caption{Loss at each of the 68 training steps, with separate scales for SFT and GRPO. Open circles mark zero gradients. The right panel counts steps with nonzero gradients.}
+\label{fig:train}
+\end{figure}
+
+In these runs, equal rewards for all responses to a scan yielded a zero gradient. Raising the group size from eight to 32 reduced such ties from 23 scans to eight (Figure~\ref{fig:train}).
+\clearpage
+
+\section{Dataset}\label{sec:data}
+The \href{https://obd-memorial.ru/html/}{OBD-Memorial} index links individuals to scanned wartime documents \citep{obdindex}. Each dataset example pairs a scan with a Russian prompt and a structured answer for one indexed person. Records contain 8.8 values on average, including names, dates, units, hospitals and burial places.
+
+\topic{Collection and splits.} The dataset combines six search exports. Preprocessing removes duplicate identifiers, records without scans, stray field labels and inventory numbers. The splits are stratified by surname and document type, with at most 1,000 training records per surname and at least 100 per field. Scan filenames are disjoint across splits. All 53 test surnames occur in training.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Source & Training & Validation & Test & Total\\
+\midrule
+Index cards & 19,675 & 1,161 & 1,734 & 22,570\\
+Casualty reports and corrections & 13,755 & 615 & 922 & 15,292\\
+Prisoner-of-war records & 3,599 & 220 & 327 & 4,146\\
+Other & 210 & 4 & 17 & 231\\
+\midrule
+All scans & 37,239 & 2,000 & 3,000 & \textbf{42,239}\\
+Indexed values & 327,665 & 17,511 & 26,431 & \textbf{371,607}\\
+\bottomrule
+\end{tabular*}
+\caption{OBD-Memorial splits. The last row counts populated fields across 23 types.}
+\label{tab:splits}
+\end{table}
+
+\topic{Missing entries.} A readable entry can be missing from the index. In Figure~\ref{fig:office}, treating both omissions as blanks would penalize a model for correctly identifying the drafting office in the first record.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{draft.jpg}\par
+\smallskip
+\begin{minipage}[c]{.50\linewidth}
+\includegraphics[width=\linewidth]{notice.jpg}
+\end{minipage}\hfill
+\begin{minipage}[c]{.465\linewidth}
+\small\textbf{Above}\enspace The Mytishchi district office drafted the soldier.\par\medskip
+\textbf{Left}\enspace The notice is addressed to the commissar in Mytishchi.
+\end{minipage}
+\caption{The index omits the drafting office in both records. The first names it explicitly. The second names only the recipient of a notice. OBD-Memorial records 77018451 and 1151097727.}
+\label{fig:office}
+\end{figure}
+
+After the experiments, a model-assisted review examined 585 fields on 434 training scans where a model supplied an answer missing from the index. Reviewers found 135 readable answers, 358 blanks, 32 illegible entries and 60 ambiguous cases. Two independent model reviews agreed on both status and wording for 169 of 247 difficult cases. A further model review resolved disagreements. No human independently verified the labels.
+
+The revised training set adds 66 readings and 358 explicit blanks after exclusions for duplicates, conflicts and incompatible values. Its effect on training remains untested. The review targeted disagreements, so these counts cannot establish how often the archive omits readable answers.
+
+\topic{Access.} The dataset includes prompts, cleaned labels, preparation code and model-assisted transcriptions of 5,551 regions on 2,705 training scans. OBD-Memorial provides the scans separately under the \href{https://obd-memorial.ru/memorial/legal-info.htm}{archive's terms}. The dataset grants no additional image rights.
+\clearpage
+
+\section{Experiments}
+\subsection{Metrics}
+The main test requests only fields populated in the index. Exact-match F1 measures agreement after normalizing case, whitespace, partial dates and common abbreviations for ranks and units. A wrong value counts as both a false positive and a false negative. Character error rate (CER) measures the extent of the mismatch. For each field \(f\), with references \(r_i\) and predictions \(p_i\),
+\[
+  \mathrm{F1}_f=\frac{2\,\mathrm{TP}_f}{2\,\mathrm{TP}_f+\mathrm{FP}_f+\mathrm{FN}_f},
+  \qquad
+  \mathrm{CER}_f=\frac{\sum_i \mathrm{edit}(r_i,p_i)}{\sum_i |r_i|}.
+\]
+An omission costs the full reference length in character edits. Macro scores average the percentages across all 23 fields with equal weight. A separate review tests abstention.
+
+\begin{table}[ht]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}
+\toprule
+Field & Archive & Base 4B & SFT and GRPO\\
+\midrule
+Rank & \ru{мл. сержант} & \ru{лейтенант} & \ru{мл. сержант}\\
+Unit & \ru{273 сд} & \ru{131-я К} & \ru{273 сд}\\
+Status & \ru{убит} & \ru{умер} & \ru{убит}\\
+Date of loss & 07.08.1944 & 10.04.1942 & 07.\textbf{03}.1944\\
+\bottomrule
+\end{tabular*}
+\caption{Four fields from the first test scan (Figure~\ref{fig:scan}). Both adapted models recover the rank of junior sergeant, the division and the fact that the soldier was killed. Both read August as March. That single error costs a date match.}
+\label{tab:answers}
+\end{table}
+
+\subsection{Experiment Setup}
+The final SFT and GRPO runs each use 68 steps, one scan per step, a 4 MP image limit, seed zero and a learning rate of \(10^{-6}\). GRPO samples at temperature 1 with a limit of 1,024 tokens per response. Some scans recur across training stages. None of the 68 matches a test image by hash.
+
+The main test uses identical prompts and a 1 MP limit on 3,000 scans. Inference uses BF16 precision and greedy decoding with thinking disabled and a 512-token limit. Paired 95\% bootstrap intervals use 2,000 page resamples, keeping all records on a page together. They measure test sampling variation for fixed checkpoints.
+
+\subsection{Baselines}
+Comparing each adapted model with the base 4B model measures the gain from full adaptation. The SFT and GRPO runs inherit earlier reinforcement learning updates through the abstention adapter. Their comparison isolates the choice of objective at the last stage.
+
+A separate comparison of model sizes includes two specialist systems. NuExtract3-W4A16 receives a typed template. Direct field prompts yield no usable records from DeepSeek-OCR~2. The authors' \href{https://github.com/deepseek-ai/DeepSeek-OCR-2\#main-prompts}{Markdown OCR prompt} produces a transcript. Base Qwen3.5-4B receives the transcript with layout tags removed and the original field request. Scores for this pipeline cover both transcription and extraction.
+\clearpage
+
+\section{Results}\label{sec:results}
+\subsection{Field extraction on OBD-Memorial}
+The adapted model with final SFT recovered nearly twice as many indexed values as the base model, a gain of 9,078 (Table~\ref{tab:main}). Exact matches increased for 21 of 23 indexed fields.
+
+\begin{table}[ht]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Qwen3.5-4B & Matches / 26,431 & Macro \fup & Macro \cdown\\
+\midrule
+Base & 9,817 & 22.47 & 71.56\\
+Final SFT & \textbf{18,895} & \textbf{52.12} & \textbf{34.44}\\
+Final GRPO, 8 replies & 18,873 & 51.50 & 35.36\\
+\bottomrule
+\end{tabular*}
+\caption{Extraction at 1 MP on 3,000 scans. Prompts request only fields populated in the index. Full adaptation with final SFT raised macro F1 by 29.7 points (paired 95\% interval 27.3 to 32.2).}
+\label{tab:main}
+\end{table}
+
+The final objective made a smaller difference. SFT recovered 22 more values than GRPO and had lower CER. The paired 95\% interval for the F1 difference included zero. Sampling 32 replies per scan instead of eight reduced ties (Figure~\ref{fig:train}) and nearly quadrupled training time. Both GRPO runs scored 54.12 F1 at 4~MP.
+
+\subsection{Comparing 4B and 27B models on OBD-Memorial}
+A separately tuned Qwen3.5-4B outperformed the base \href{https://huggingface.co/Qwen/Qwen3.8-27B}{Qwen3.8-27B} by 19.7 macro F1 points on single-person records and 16.0 points on multi-person lists (Table~\ref{tab:size}). The smaller model also achieved lower CER on both tasks.
+
+The two models differ in generation as well as size. Both tuning runs used the same 11,723 examples. On lists, each prompt identified the person whose record the model had to extract. Scoring excluded the identifying details supplied in the prompt.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Single-person records}&\multicolumn{2}{c}{Multi-person lists}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+System & \fup & \cdown & \fup & \cdown\\
+\midrule
+DeepSeek-OCR 2 + Qwen 4B & 6.7 & 93.5 & 19.2 & 83.2\\
+NuExtract3-W4A16 & 20.6 & 70.4 & 27.3 & 66.4\\
+Qwen3.5-4B, base & 21.6 & 75.7 & 30.7 & 62.4\\
+Qwen3.8-27B, base & 22.9 & 70.0 & 34.2 & 52.9\\
+\midrule
+Qwen3.5-4B, tuned & 42.6 & 41.7 & 50.2 & 38.1\\
+Qwen3.8-27B, tuned & \textbf{46.6} & \textbf{40.3} & \textbf{50.3} & \textbf{35.4}\\
+\bottomrule
+\end{tabular*}
+\caption{Macro scores at 1 MP on 700 single-person scans and 236 people across 65 list pages. DeepSeek-OCR~2 supplied transcripts to Qwen. Even with a larger token budget, 196 transcripts reached the length limit.}
+\label{tab:size}
+\end{table}
+
+With both models tuned, the 27B model led by 4.1 F1 points on single-person records. Its smaller lead on lists was uncertain (0.16 points, 95\% interval \(-2.09\) to \(+2.45\)). It had lower CER on both tasks.
+\clearpage
+
+\subsection{Reading and assigning field values}
+The rank correction in Table~\ref{tab:answers} reflects a broader gain. Of 2,779 indexed ranks on the main test, the base model recovered 848 and the model with final SFT recovered 2,414 (Figure~\ref{fig:fields}). Birthplaces remained difficult. A single entry can combine village, district and region names with varying spellings and abbreviations.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{fields.pdf}
+\caption{Exact-match F1 for fields with at least 500 indexed values. Rank and hospital improved by over 50 points each. Table~\ref{tab:main} includes all 23 fields.}
+\label{fig:fields}
+\end{figure}
+
+A crop tells the model which entry to read. On a full page, it must also locate that entry. A separate experiment trained vision adapters on cropped entries, wider views and full pages while keeping the language model frozen (Table~\ref{tab:reading}).
+
+\begin{table}[ht]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}
+\toprule
+Handwriting & Reference & Before & After\\
+\midrule
+\noalign{\vskip 3pt}\sample{tight_v261.png} & \ru{6 марта 42} & \ru{6 мая 42} & \ru{6 марта 42}\\[3pt]
+\sample{tight_v250.png} & \ru{ЭГ 4146} & \ru{ЭП 4146} & \ru{ЭГ 4146}\\[3pt]
+\sample{tight_v16.png} & \ru{Сумская обл.} & \ru{Сулиская обл.} & \ru{Сумская обл.}\\[3pt]
+\sample{tight_v222.png} & \ru{тех.-инт 2 ранга} & \ru{тех.-инт 2 ранга} & \ru{тех.-инж 2 ранга}\\[3pt]
+\bottomrule
+\end{tabular*}
+\caption{Selected OBD-Memorial entries. Vision training corrected a month, a hospital abbreviation and a region name but introduced an error in the rank.}
+\label{tab:reading}
+\end{table}
+
+Exact transcription rose from 44.5\% to 54.5\% on 508 entries from OBD-Memorial training scans held out of crop training. On full pages at 4 MP, macro F1 fell from 54.06 to 52.58. Burial country and region, with nine references each, accounted for most of the decline. The scores alone cannot distinguish reading errors from errors in field assignment.
+
+\topic{Abstention before the final stage.} At 4 MP, the merged adapter filled four of 49 reviewed blanks, down from eight for the reading adapter. On the main test, however, it omitted more indexed values (306 versus 207). The blank review did not cover final SFT.
+\clearpage
+
+\subsection{Transfer to other archives}
+Both adapted models from Table~\ref{tab:main} followed the requested output structure more often than the base model on two external collections without further training. On BZKopen, both returned a single record in the requested array for all 78 cards. Only 24 SFT replies and 20 GRPO replies also supplied all 19 keys with valid types. After parsing, the base model recovered the most indexed values (Table~\ref{tab:external}).
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{BZKopen}&\multicolumn{2}{c}{Rahvusarhiiv}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Qwen3.5-4B & Records / 78 & Micro \fup & Text fields / 1,000 & Pooled \cdown\\
+\midrule
+Base & 25 & \textbf{62.85} & 210 & \textbf{38.99}\\
+Final SFT & \textbf{78} & 61.40 & 721 & 42.11\\
+Final GRPO & \textbf{78} & 60.93 & \textbf{731} & 42.20\\
+\bottomrule
+\end{tabular*}
+\caption{External tests at 1 MP. Counts measure the requested structure. BZKopen F1 pools field matches across cards. Rahvusarhiiv CER pools characters across 1,000 regions from 199 files and includes text recovered from alternative formats.}
+\label{tab:external}
+\end{table}
+
+On one Rahvusarhiiv scan all three models read \ru{1-го Декабря 1887 года} correctly. Only the adapted models returned the date in the requested field. Scoring that field alone counted the base model's transcription as missing.
+
+A second scoring pass, designed after inspecting the replies, also accepted a single string on its own or in the array. This reduced the base model's CER from 93.1\% to 39.0\%, the lowest of the three. Across both archives, the models followed the requested format more reliably without a corresponding gain in accuracy.
+
+\section{Conclusion}
+The dataset uses OBD-Memorial's existing links between soldiers and field values to supervise extraction without full-page transcripts or bounding boxes. On requested fields with indexed answers, adaptation nearly doubled the number of exact matches for Qwen3.5-4B. In the separate vision experiment, transcription of isolated entries improved while full-page macro F1 fell. Two rare burial fields accounted for most of the decline, though the source of the errors remains unclear. A handwriting test alone would have missed the drop in extraction accuracy.
+
+\topic{Limitations.} Each run used one seed, and development relied on repeated evaluations on the main test. In the separate model-size comparison, the 700 single-person scans came from a wider training pool. Their paths were disjoint from the available training examples for that comparison, though path checks can miss renamed copies.
+
+Agreement on indexed fields cannot establish whether a model correctly identifies a soldier's unit when the index omits it. The revised labels distinguish readable omissions from fields with no answer on the page. Their effect on training remains untested. A direct comparison would train separate models on the original and revised labels and ask human readers to check both missed values and unsupported answers on the same fresh pages.
+\clearpage
+\begingroup
+\small
+\setlength{\bibsep}{4pt}
+\bibliographystyle{apalike}
+\bibliography{lit}
+\endgroup
+\end{document}

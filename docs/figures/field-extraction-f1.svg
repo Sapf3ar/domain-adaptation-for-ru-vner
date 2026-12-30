@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="284" viewBox="0 0 920 284" role="img" aria-labelledby="title desc">
+  <title id="title">Macro F1 before and after fine-tuning</title>
+  <desc id="desc">On single-person records, Qwen3.5-4B rises from 21.6 to 42.6 and Qwen3.8-27B from 22.9 to 46.6. On multi-person lists, the 4B rises from 30.7 to 50.2 and the 27B from 34.2 to 50.3. Both models used the same training examples.</desc>
+  <style>
+    text { font-family: Lato, Arial, sans-serif; font-size: 17px; fill: #153d50 }
+    .heading { font-size: 21px; font-weight: bold }
+    .group { font-weight: bold; font-size: 16.5px }
+    .small { font-size: 15px; fill: #4a6370 }
+    .grid { stroke: #dce5e9; stroke-width: 1 }
+    .lift { stroke: #90bdb9; stroke-width: 4 }
+    .before { fill: #98470c; font-weight: bold; text-anchor: end }
+    .after { fill: #006c69; font-weight: bold }
+  </style>
+  <rect x=".5" y=".5" width="919" height="283" rx="10" fill="#fff" stroke="#d4e0e5"/>
+  <defs>
+    <rect id="base" x="-5.5" y="-5.5" width="11" height="11" fill="#fff" stroke="#98470c" stroke-width="2.5"/>
+    <circle id="tuned" r="7" fill="#006c69"/>
+  </defs>
+  <text class="heading" x="24" y="34">Macro F1 before and after fine-tuning</text>
+  <use href="#base" x="684" y="28"/>
+  <text x="701" y="34">Base</text>
+  <use href="#tuned" x="777" y="28"/>
+  <text x="794" y="34">Fine-tuned</text>
+  <path class="grid" d="M24 52H896 M24 150H896"/>
+  <path class="grid" d="M344 68V242 M433 68V242 M522 68V242 M611 68V242 M700 68V242 M789 68V242 M878 68V242" stroke-dasharray="3 4"/>
+  <g text-anchor="middle">
+    <text class="small" x="344" y="265">0</text>
+    <text class="small" x="433" y="265">10</text>
+    <text class="small" x="522" y="265">20</text>
+    <text class="small" x="611" y="265">30</text>
+    <text class="small" x="700" y="265">40</text>
+    <text class="small" x="789" y="265">50</text>
+    <text class="small" x="878" y="265">60</text>
+  </g>
+  <text class="group" x="24" y="96">Single-person records</text>
+  <text class="small" x="24" y="119">700 scans</text>
+  <text class="group" x="24" y="195">Multi-person lists</text>
+  <text class="small" x="24" y="218">236 people on 65 pages</text>
+  <g transform="translate(0 82)">
+    <text x="205" y="6">Qwen3.5-4B</text>
+    <path class="lift" d="M536.24 0H723.14"/>
+    <use href="#base" x="536.24"/><use href="#tuned" x="723.14"/>
+    <text class="before" x="521.24" y="6">21.6</text>
+    <text class="after" x="738.14" y="6">42.6</text>
+  </g>
+  <g transform="translate(0 120)">
+    <text x="205" y="6">Qwen3.8-27B</text>
+    <path class="lift" d="M547.81 0H758.74"/>
+    <use href="#base" x="547.81"/><use href="#tuned" x="758.74"/>
+    <text class="before" x="532.81" y="6">22.9</text>
+    <text class="after" x="773.74" y="6">46.6</text>
+  </g>
+  <g transform="translate(0 181)">
+    <text x="205" y="6">Qwen3.5-4B</text>
+    <path class="lift" d="M617.23 0H790.78"/>
+    <use href="#base" x="617.23"/><use href="#tuned" x="790.78"/>
+    <text class="before" x="602.23" y="6">30.7</text>
+    <text class="after" x="805.78" y="6">50.2</text>
+  </g>
+  <g transform="translate(0 219)">
+    <text x="205" y="6">Qwen3.8-27B</text>
+    <path class="lift" d="M648.38 0H791.67"/>
+    <use href="#base" x="648.38"/><use href="#tuned" x="791.67"/>
+    <text class="before" x="633.38" y="6">34.2</text>
+    <text class="after" x="806.67" y="6">50.3</text>
+  </g>
+</svg>
